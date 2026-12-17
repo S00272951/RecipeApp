@@ -36,7 +36,7 @@ interface ShoppingDao {
     suspend fun delete(item: ShoppingItem)
 
     // DELETE - every bought item, returns how many were removed
-    // (also used by the WorkManager task in Part 4)
+    // (also used by the WorkManager task, ClearBoughtWorker)
     @Query("DELETE FROM shopping_items WHERE isBought = 1")
     suspend fun deleteBought(): Int
 }

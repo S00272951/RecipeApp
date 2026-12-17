@@ -72,7 +72,20 @@ fun SettingsScreen(
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-        // 2. About
+        // 2. Background cleanup (WorkManager)
+        Text(
+            text = "Shopping list",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Bought items are cleared automatically once a day, when the battery is not low.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
+        // 3. About
         Text(
             text = "About",
             style = MaterialTheme.typography.titleMedium

@@ -1,16 +1,22 @@
 package com.example.recipeapp.ui
 
 import android.app.Application
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.example.recipeapp.data.Recipe
 import com.example.recipeapp.data.RecipeDatabase
 import com.example.recipeapp.data.ShoppingItem
 import com.example.recipeapp.data.ingredientList
+import com.example.recipeapp.worker.ClearBoughtWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -43,6 +49,9 @@ class RecipeViewModel(application: Application) : AndroidViewModel(application) 
     private val database = RecipeDatabase.getDatabase(application)
     private val recipeDao = database.recipeDao()
     private val shoppingDao = database.shoppingDao()
+
+    // WorkManager runs the background cleanup task
+    private val workManager = WorkManager.getInstance(application)
 
     // 2. Screen state (only the ViewModel can change it)
     private val _uiState = MutableStateFlow(RecipeUiState())
@@ -124,9 +133,27 @@ class RecipeViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    // 10. Clear bought items using WorkManager (ClearBoughtWorker)
     fun clearBought() {
+
+        // a) Create a request to run the Worker once
+        val request = OneTimeWorkRequestBuilder<ClearBoughtWorker>().build()
+
+        // b) Send the request to WorkManager
+        workManager.enqueue(request)
+
+        // c) Wait for the result and tell the user how many were removed
         viewModelScope.launch {
-            shoppingDao.deleteBought()
+            val info = workManager.getWorkInfoByIdFlow(request.id)
+                .first { it?.state?.isFinished == true }
+
+            val message = if (info != null && info.state == WorkInfo.State.SUCCEEDED) {
+                val removed = info.outputData.getInt(ClearBoughtWorker.KEY_REMOVED, 0)
+                "Removed $removed bought items"
+            } else {
+                "Could not clear bought items"
+            }
+            Toast.makeText(getApplication(), message, Toast.LENGTH_SHORT).show()
         }
     }
 }
