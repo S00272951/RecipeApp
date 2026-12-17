@@ -64,4 +64,5 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    androidTestImplementation("androidx.navigation:navigation-testing:2.9.0")
 }
