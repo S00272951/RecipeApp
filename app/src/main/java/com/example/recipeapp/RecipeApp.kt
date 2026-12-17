@@ -35,6 +35,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.recipeapp.ui.AddEditRecipeScreen
+import com.example.recipeapp.ui.CameraScreen
 import com.example.recipeapp.ui.CookingModeScreen
 import com.example.recipeapp.ui.OnboardingScreen
 import com.example.recipeapp.ui.RecipeDetailScreen
@@ -63,7 +64,8 @@ enum class RecipeScreen(val title: String) {
     AddEditRecipe("Add or edit recipe"),
     ShoppingList("Shopping list"),
     Settings("Settings"),
-    CookingMode("Cooking mode")
+    CookingMode("Cooking mode"),
+    Camera("Take photo")
 }
 
 // Screens that show the bottom bar / rail
@@ -168,6 +170,7 @@ fun RecipeApp(
                             },
                             onAddClicked = {
                                 viewModel.selectRecipe(null)
+                                viewModel.setPendingPhoto(null)
                                 navController.navigate(RecipeScreen.AddEditRecipe.name)
                             }
                         )
@@ -179,6 +182,7 @@ fun RecipeApp(
                             RecipeDetailScreen(
                                 recipe = recipe,
                                 onEditClicked = {
+                                    viewModel.setPendingPhoto(null)
                                     navController.navigate(RecipeScreen.AddEditRecipe.name)
                                 },
                                 onDeleteConfirmed = {
@@ -200,8 +204,14 @@ fun RecipeApp(
                         val recipe = recipes.find { it.id == uiState.selectedRecipeId }
                         AddEditRecipeScreen(
                             recipe = recipe,
+                            // New photo from the camera, or the saved one
+                            photoPath = uiState.pendingPhotoPath ?: recipe?.photoPath,
+                            onTakePhotoClicked = {
+                                navController.navigate(RecipeScreen.Camera.name)
+                            },
                             onSaveClicked = { newRecipe ->
                                 viewModel.saveRecipe(newRecipe)
+                                viewModel.setPendingPhoto(null)
                                 navController.navigateUp()
                             },
                             onCancelClicked = { navController.navigateUp() }
@@ -222,6 +232,16 @@ fun RecipeApp(
                         SettingsScreen(
                             themeMode = uiState.themeMode,
                             onThemeChanged = { viewModel.setThemeMode(it) }
+                        )
+                    }
+
+                    composable(route = RecipeScreen.Camera.name) {
+                        CameraScreen(
+                            onPhotoSaved = { path ->
+                                viewModel.setPendingPhoto(path)
+                                navController.navigateUp()
+                            },
+                            onCancelClicked = { navController.navigateUp() }
                         )
                     }
 

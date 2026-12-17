@@ -30,6 +30,9 @@ import com.example.recipeapp.data.Recipe
  * recipe == null  -> new recipe
  * recipe != null  -> edit that recipe
  *
+ * photoPath is the photo to show (a new one from the
+ * Camera screen, or the recipe's saved one).
+ *
  * The form uses rememberSaveable so typed text
  * is kept when the phone is rotated.
  * Errors only show after the user presses Save.
@@ -37,6 +40,8 @@ import com.example.recipeapp.data.Recipe
 @Composable
 fun AddEditRecipeScreen(
     recipe: Recipe?,
+    photoPath: String?,
+    onTakePhotoClicked: () -> Unit,
     onSaveClicked: (Recipe) -> Unit,
     onCancelClicked: () -> Unit,
     modifier: Modifier = Modifier
@@ -61,7 +66,21 @@ fun AddEditRecipeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
-        // 3. Recipe name (required)
+        // 3. Photo of the dish (optional, uses CameraX)
+        RecipePhoto(
+            photoPath = photoPath,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+        )
+        OutlinedButton(
+            onClick = onTakePhotoClicked,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (photoPath == null) "Take photo" else "Retake photo")
+        }
+
+        // Recipe name (required)
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
@@ -134,7 +153,7 @@ fun AddEditRecipeScreen(
                                 minutes = minutes.toInt(),
                                 ingredients = ingredients.trim(),
                                 steps = steps.trim(),
-                                photoPath = recipe?.photoPath
+                                photoPath = photoPath
                             )
                         )
                     }

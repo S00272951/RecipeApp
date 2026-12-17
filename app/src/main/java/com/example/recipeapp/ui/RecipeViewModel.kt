@@ -30,7 +30,8 @@ import kotlinx.coroutines.launch
 data class RecipeUiState(
     val selectedRecipeId: Int? = null,
     val searchQuery: String = "",
-    val themeMode: String = "System"
+    val themeMode: String = "System",
+    val pendingPhotoPath: String? = null
 )
 
 /*
@@ -84,6 +85,11 @@ class RecipeViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setThemeMode(mode: String) {
         _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    // Photo taken with CameraX, waiting to be saved with the recipe
+    fun setPendingPhoto(path: String?) {
+        _uiState.update { it.copy(pendingPhotoPath = path) }
     }
 
     // 6. CREATE or UPDATE a recipe (id 0 means it is new)
