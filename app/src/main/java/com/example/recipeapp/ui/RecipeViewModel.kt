@@ -1,14 +1,19 @@
 package com.example.recipeapp.ui
 
-import androidx.lifecycle.ViewModel
-import com.example.recipeapp.data.DataSource
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.recipeapp.data.Recipe
+import com.example.recipeapp.data.RecipeDatabase
 import com.example.recipeapp.data.ShoppingItem
 import com.example.recipeapp.data.ingredientList
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /*
  * RECIPE UI STATE
@@ -25,28 +30,41 @@ data class RecipeUiState(
 /*
  * RECIPE VIEWMODEL
  *
- * Holds the app state so it survives rotation.
- * State goes down to the screens, events come back up
- * through the functions below.
+ * Connects the screens to the Room database.
+ * State goes down to the screens as StateFlow,
+ * events come back up through the functions below.
  *
- * Part 1: data is kept in memory.
- * Part 2: the same functions will use Room instead.
+ * AndroidViewModel gives us the Application,
+ * which Room needs to open the database.
  */
-class RecipeViewModel : ViewModel() {
+class RecipeViewModel(application: Application) : AndroidViewModel(application) {
 
-    // 1. Screen state (only the ViewModel can change it)
+    // 1. Get the database and the DAOs
+    private val database = RecipeDatabase.getDatabase(application)
+    private val recipeDao = database.recipeDao()
+    private val shoppingDao = database.shoppingDao()
+
+    // 2. Screen state (only the ViewModel can change it)
     private val _uiState = MutableStateFlow(RecipeUiState())
     val uiState: StateFlow<RecipeUiState> = _uiState.asStateFlow()
 
-    // 2. Recipes
-    private val _recipes = MutableStateFlow(DataSource.recipes)
-    val recipes: StateFlow<List<Recipe>> = _recipes.asStateFlow()
+    // 3. READ - recipes from Room, turned into a StateFlow for Compose
+    val recipes: StateFlow<List<Recipe>> =
+        recipeDao.getAllRecipes().stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
 
-    // 3. Shopping list
-    private val _shoppingItems = MutableStateFlow(DataSource.shoppingItems)
-    val shoppingItems: StateFlow<List<ShoppingItem>> = _shoppingItems.asStateFlow()
+    // 4. READ - shopping items from Room
+    val shoppingItems: StateFlow<List<ShoppingItem>> =
+        shoppingDao.getAllItems().stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
 
-    // 4. Remember which recipe was opened (null = new recipe)
+    // 5. Remember which recipe was opened (null = new recipe)
     fun selectRecipe(id: Int?) {
         _uiState.update { it.copy(selectedRecipeId = id) }
     }
@@ -59,52 +77,56 @@ class RecipeViewModel : ViewModel() {
         _uiState.update { it.copy(themeMode = mode) }
     }
 
-    // 5. Create or update a recipe (id 0 means it is new)
+    // 6. CREATE or UPDATE a recipe (id 0 means it is new)
     fun saveRecipe(recipe: Recipe) {
-        _recipes.update { list ->
+        viewModelScope.launch {
             if (recipe.id == 0) {
-                val newId = (list.maxOfOrNull { it.id } ?: 0) + 1
-                list + recipe.copy(id = newId)
+                recipeDao.insert(recipe)
             } else {
-                list.map { if (it.id == recipe.id) recipe else it }
+                recipeDao.update(recipe)
             }
         }
     }
 
-    // 6. Delete a recipe
+    // 7. DELETE a recipe
     fun deleteRecipe(recipe: Recipe) {
-        _recipes.update { list -> list.filter { it.id != recipe.id } }
-    }
-
-    // 7. Copy a recipe's ingredients into the shopping list
-    fun addRecipeToShoppingList(recipe: Recipe) {
-        _shoppingItems.update { list ->
-            var nextId = (list.maxOfOrNull { it.id } ?: 0) + 1
-            list + recipe.ingredientList().map { ingredient ->
-                ShoppingItem(id = nextId++, name = ingredient, recipeId = recipe.id)
-            }
+        viewModelScope.launch {
+            recipeDao.delete(recipe)
         }
     }
 
-    // 8. Shopping list create, update and delete
+    // 8. CREATE shopping items from a recipe's ingredients
+    fun addRecipeToShoppingList(recipe: Recipe) {
+        viewModelScope.launch {
+            val items = recipe.ingredientList().map { ingredient ->
+                ShoppingItem(name = ingredient, recipeId = recipe.id)
+            }
+            shoppingDao.insertAll(items)
+        }
+    }
+
+    // 9. Shopping list CREATE, UPDATE and DELETE
     fun addShoppingItem(name: String) {
-        _shoppingItems.update { list ->
-            val newId = (list.maxOfOrNull { it.id } ?: 0) + 1
-            list + ShoppingItem(id = newId, name = name)
+        viewModelScope.launch {
+            shoppingDao.insert(ShoppingItem(name = name))
         }
     }
 
     fun toggleBought(item: ShoppingItem) {
-        _shoppingItems.update { list ->
-            list.map { if (it.id == item.id) it.copy(isBought = !it.isBought) else it }
+        viewModelScope.launch {
+            shoppingDao.update(item.copy(isBought = !item.isBought))
         }
     }
 
     fun deleteShoppingItem(item: ShoppingItem) {
-        _shoppingItems.update { list -> list.filter { it.id != item.id } }
+        viewModelScope.launch {
+            shoppingDao.delete(item)
+        }
     }
 
     fun clearBought() {
-        _shoppingItems.update { list -> list.filter { !it.isBought } }
+        viewModelScope.launch {
+            shoppingDao.deleteBought()
+        }
     }
 }

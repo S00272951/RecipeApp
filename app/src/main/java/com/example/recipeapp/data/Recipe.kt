@@ -1,14 +1,21 @@
 package com.example.recipeapp.data
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
 /*
- * RECIPE
+ * RECIPE (Room entity)
  *
- * One saved recipe.
+ * @Entity maps this data class to the "recipes" table.
+ * Each property becomes a column.
+ *
  * Ingredients and steps are stored as plain text,
  * one per line, so the user can type them into a
  * normal text field.
  */
+@Entity(tableName = "recipes")
 data class Recipe(
+    @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
     val name: String,
     val minutes: Int,
